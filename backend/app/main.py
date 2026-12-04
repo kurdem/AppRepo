@@ -15,13 +15,21 @@ from app.services.bootstrap import ensure_bootstrap_admin, ensure_roles
 logging.basicConfig(level=logging.INFO)
 
 API_PREFIX = "/api/v1"
+BOOTSTRAP_LOCK_KEY = 0x41505052  # "APPR"
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     with SessionLocal() as db:
-        ensure_roles(db)
-        ensure_bootstrap_admin(db)
+        # Mehrere Worker starten parallel: Advisory Lock serialisiert die Initialisierung.
+        db.execute(text("SELECT pg_advisory_lock(:k)"), {"k": BOOTSTRAP_LOCK_KEY})
+        try:
+            ensure_roles(db)
+            ensure_bootstrap_admin(db)
+        finally:
+            db.rollback()
+            db.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": BOOTSTRAP_LOCK_KEY})
+            db.commit()
     yield
 
 

@@ -39,6 +39,8 @@ def create_admin(email: str, name: str, password: str | None) -> None:
             user.is_platform_admin = True
             user.is_active = True
             user.password_hash = hash_password(password)
+            user.failed_login_count = 0
+            user.locked_until = None
             print(f"Benutzer {email} ist jetzt Platform Administrator, Passwort gesetzt.")
         else:
             db.add(User(email=email.lower(), display_name=name, password_hash=hash_password(password),

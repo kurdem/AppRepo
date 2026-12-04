@@ -1,0 +1,61 @@
+# AppRepo – Docker Compose (Ubuntu Server)
+# Start:   cp .env.example .env && <Werte anpassen> && docker compose up -d --build
+# Details: README.md, docs/OPERATIONS.md
+
+name: apprepo
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-apprepo}
+      POSTGRES_USER: ${POSTGRES_USER:-apprepo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD muss in .env gesetzt sein}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  backend:
+    build: ./backend
+    image: apprepo-backend:${APPREPO_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APPREPO_ENVIRONMENT: production
+      APPREPO_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-apprepo}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-apprepo}
+      APPREPO_SECRET_KEY: ${APPREPO_SECRET_KEY:-change-me}
+      APPREPO_COOKIE_SECURE: ${APPREPO_COOKIE_SECURE:-true}
+      APPREPO_TRUSTED_PROXY_COUNT: ${APPREPO_TRUSTED_PROXY_COUNT:-1}
+      APPREPO_SESSION_TTL_HOURS: ${APPREPO_SESSION_TTL_HOURS:-12}
+      APPREPO_SESSION_IDLE_MINUTES: ${APPREPO_SESSION_IDLE_MINUTES:-120}
+      APPREPO_BOOTSTRAP_ADMIN_EMAIL: ${APPREPO_BOOTSTRAP_ADMIN_EMAIL:-}
+      APPREPO_BOOTSTRAP_ADMIN_PASSWORD: ${APPREPO_BOOTSTRAP_ADMIN_PASSWORD:-}
+    volumes:
+      - appdata:/data
+    networks: [internal]
+
+  frontend:
+    build: ./frontend
+    image: apprepo-frontend:${APPREPO_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${APPREPO_BIND:-127.0.0.1}:${APPREPO_PORT:-8080}:8080"
+    networks: [internal]
+
+volumes:
+  pgdata:
+  appdata:
+
+networks:
+  internal:

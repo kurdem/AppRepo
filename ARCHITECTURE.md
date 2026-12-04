@@ -318,3 +318,17 @@ flowchart LR
   Webhooks bei Statuswechsel `released`.
 
 Beispiel-Export: siehe [docs/API.md](docs/API.md).
+
+## 7. Deployment
+
+```
+Client ──HTTPS──▶ TLS-Proxy (Host) ──▶ frontend (nginx :8080) ──/api──▶ backend (uvicorn :8000) ──▶ db (PostgreSQL)
+```
+
+* Nur `frontend` veröffentlicht einen Port (Standard `127.0.0.1:8080`), `backend` und `db` liegen im internen Compose-Netz.
+* Das Backend führt beim Start `alembic upgrade head` aus; die Initialisierung (Rollen, Bootstrap-Admin) ist per
+  PostgreSQL Advisory Lock gegen parallele Worker abgesichert.
+* Persistenz: Volume `pgdata` (Datenbank), Volume `appdata` (automatisch erzeugter `secret_key`, falls nicht per `.env` gesetzt).
+* Healthchecks auf allen drei Diensten; Startreihenfolge über `depends_on: condition: service_healthy`.
+
+Installation, TLS, Backup/Restore und Update: [docs/OPERATIONS.md](docs/OPERATIONS.md).
