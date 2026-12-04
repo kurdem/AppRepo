@@ -1,0 +1,40 @@
+---
+# Liest freigegebene Versionen eines Mandanten aus AppRepo (Schema v1).
+# Aufruf:
+#   export APPREPO_URL=https://apprepo.example.org
+#   export APPREPO_TOKEN=ar_xxxxxxxx_...      # API-Token (Rolle Read Only), Einstellungen > API-Tokens
+#   ansible-playbook automation/ansible/examples/fetch_catalog.yml
+- name: AppRepo-Katalog abrufen
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    apprepo_url: "{{ lookup('env', 'APPREPO_URL') }}"
+    apprepo_token: "{{ lookup('env', 'APPREPO_TOKEN') }}"
+    apprepo_status: released
+  tasks:
+    - name: Katalog laden
+      ansible.builtin.uri:
+        url: "{{ apprepo_url }}/api/v1/automation/catalog?status={{ apprepo_status }}&format=json"
+        headers:
+          Authorization: "Bearer {{ apprepo_token }}"
+        return_content: true
+        validate_certs: true
+      register: apprepo_response
+      no_log: false
+
+    - name: Schema-Version prüfen
+      ansible.builtin.assert:
+        that: apprepo_response.json.schema_version == 1
+        fail_msg: "Unbekannte AppRepo-Schema-Version {{ apprepo_response.json.schema_version }}"
+
+    - name: Katalog als Fact bereitstellen
+      ansible.builtin.set_fact:
+        apprepo_catalog: "{{ apprepo_response.json.applications }}"
+
+    - name: Übersicht
+      ansible.builtin.debug:
+        msg: "{{ item.vendor }} {{ item.name }} {{ item.version }} – {{ item.installer_type }} – {{ item.install_command | default('-', true) }}"
+      loop: "{{ apprepo_catalog }}"
+      loop_control:
+        label: "{{ item.name }} {{ item.version }}"

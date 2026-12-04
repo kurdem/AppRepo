@@ -1,0 +1,38 @@
+---
+# Beispiel (Phase-2-Vorschau): installiert eine Version aus AppRepo auf Windows-Hosts.
+# Voraussetzungen: ansible.windows, WinRM/SSH-Zugriff, Installationsquelle per UNC erreichbar.
+# Aufruf:
+#   ansible-playbook -i inventory.ini install_windows.yml -e apprepo_version_id=<UUID>
+- name: Applikation aus AppRepo installieren
+  hosts: windows
+  gather_facts: false
+  vars:
+    apprepo_url: "{{ lookup('env', 'APPREPO_URL') }}"
+    apprepo_token: "{{ lookup('env', 'APPREPO_TOKEN') }}"
+  tasks:
+    - name: Versionsdaten laden
+      ansible.builtin.uri:
+        url: "{{ apprepo_url }}/api/v1/automation/versions/{{ apprepo_version_id }}"
+        headers:
+          Authorization: "Bearer {{ apprepo_token }}"
+      register: apprepo
+      delegate_to: localhost
+      run_once: true
+
+    - name: Variablen setzen
+      ansible.builtin.set_fact:
+        app: "{{ apprepo.json.application }}"
+        # Erste SMB-Quelle mit Originalinstaller (Freigabepfad \\server\share\...)
+        app_source: >-
+          {{ apprepo.json.application.sources
+             | selectattr('type', 'equalto', 'smb')
+             | selectattr('content', 'equalto', 'original')
+             | map(attribute='location') | first | default('') }}
+
+    - name: Installieren
+      ansible.windows.win_package:
+        path: "{{ app_source }}\\{{ app.installer.file_name }}"
+        arguments: "{{ app.installer.silent_install_parameters | default(omit, true) }}"
+        state: present
+        expected_return_code: "{{ app.exit_codes | selectattr('type', 'in', ['success', 'soft_reboot', 'hard_reboot']) | map(attribute='code') | list }}"
+      when: app_source | length > 0

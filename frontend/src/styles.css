@@ -1,0 +1,36 @@
+body {
+  background: var(--mantine-color-gray-0);
+}
+[data-mantine-color-scheme='dark'] body {
+  background: var(--mantine-color-dark-8);
+}
+.markdown {
+  line-height: 1.6;
+}
+.markdown pre {
+  background: var(--mantine-color-gray-1);
+  padding: 0.75rem;
+  border-radius: 4px;
+  overflow-x: auto;
+}
+.markdown code {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: 0.85em;
+}
+.markdown table {
+  border-collapse: collapse;
+}
+.markdown th,
+.markdown td {
+  border: 1px solid var(--mantine-color-gray-3);
+  padding: 4px 8px;
+}
+.clickable-row {
+  cursor: pointer;
+}
+.clickable-row:hover {
+  background: var(--mantine-color-blue-0);
+}
+mark {
+  background: var(--mantine-color-yellow-2);
+}
